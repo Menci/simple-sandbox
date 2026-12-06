@@ -4,6 +4,7 @@
 #include <functional>
 #include <exception>
 #include <cstring>
+#include <cstdint>
 #include <filesystem>
 
 #include <napi.h>
@@ -109,7 +110,12 @@ Napi::Value NodeStartSandbox(const Napi::CallbackInfo &info)
     Napi::Object jsparam = info[0].As<Napi::Object>();
 
     // param.timeLimit = jsparam.Get("time").ToNumber().Int32Value();
-    param.memoryLimit = jsparam.Get("memory").ToNumber().Int64Value() / 4 * 5; // Reserve some space to detect memory limit exceeding.
+    int64_t memory = jsparam.Get("memory").ToNumber().Int64Value();
+    if (memory / 4 > INT64_MAX / 5 || memory / 4 < INT64_MIN / 5) {
+        Napi::RangeError::New(env, "Memory limit is out of range.").ThrowAsJavaScriptException();
+        return Napi::Value();
+    }
+    param.memoryLimit = memory / 4 * 5; // Reserve some space to detect memory limit exceeding.
     param.processLimit = jsparam.Get("process").ToNumber().Int32Value();
     param.redirectBeforeChroot = jsparam.Get("redirectBeforeChroot").ToBoolean().Value();
     param.mountProc = jsparam.Get("mountProc").ToBoolean().Value();
